@@ -34,7 +34,7 @@ VAD, độ trễ, barge-in, function calling), framework Pipecat và cách tinh 
 | LLM | OpenAI `gpt-4.1-mini` | `LLM_TEMPERATURE=0.3`, `LLM_MAX_TOKENS=300` | Hỗ trợ function calling; nhanh hơn `gpt-4.1` khoảng 0.85 s/lượt mà không kém chính xác trên bộ câu (cấu hình 3) |
 | TTS | OpenAI `gpt-realtime-2.1-mini` | `TTS_VOICE=marin`, `TTS_SPEED=1.0`, `TTS_INSTRUCTIONS` đọc tiếng Việt giọng ấm | TTFB âm thanh đầu 0.25–1.0 s, đọc tiếng Việt rõ; giữ mặc định vì không phải khâu chậm |
 | VAD / turn-taking | Silero VAD (Pipecat) | `VAD_STOP_SECS=0.6`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | 0.6 s ít cắt lời người ngập ngừng hơn 0.2 s, độ trễ cảm nhận gần như không đổi (cấu hình 2) |
-| Knowledge base | 23 mục trong `knowledge/faq.md`, lấy từ README, `docs/01-framework-choice.md`, `docs/02-tuning.md` | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Tìm kiếm từ khoá bỏ dấu; retrieval offline 96% (27/28), 0 câu ngoài phạm vi lọt qua ngưỡng |
+| Knowledge base | 23 mục trong `knowledge/faq.md`, lấy từ README, `docs/01-framework-choice.md`, `docs/02-tuning.md` | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Tìm kiếm từ khoá bỏ dấu; retrieval offline 96% (27/28), 0 câu ngoài phạm vi lọt qua ngưỡng. Có thêm chế độ `KB_RETRIEVAL=hybrid` (mục 7) |
 
 ## 3. Grounding và an toàn
 
@@ -99,3 +99,38 @@ chênh lệch dưới khoảng 0.5 s có thể là do dao động mạng. Khâu 
 - Phần cứng khi đo: laptop Intel Core i5-1135G7 (8 luồng), RAM 7 GB cấp cho WSL2 (Linux 6.18 trên
   Windows), trình duyệt chạy trên cùng máy, gọi API OpenAI qua Internet (không đo băng thông). Đo ngày
   2026-12-12; mỗi cấu hình 4–6 lượt, phiên đánh giá 30 lượt.
+
+## 7. Bài nâng cao A: retrieval bằng embedding
+
+**Vấn đề:** tìm kiếm từ khoá trượt khi người dùng dùng từ đồng nghĩa. Ví dụ "Pipecat có tác dụng
+gì?" bị từ chối nhầm trong phiên đo cấu hình 3 (`docs/EVALUATION.md` mục 4).
+
+**Thiết kế** (`src/voice_agent/knowledge_embed.py`):
+
+```text
+câu hỏi ─┬─► KnowledgeBase.search (từ khoá, bỏ dấu) ──► điểm kw ∈ [0,1] ─┐
+         └─► OpenAI embeddings (text-embedding-3-large) ─► cosine ──────┴─► (kw + cos) / 2 ─► top_k ≥ KB_MIN_SCORE
+                     ▲
+       vector các mục (heading + câu trả lời) cache tại .cache/embeddings-<model>.json
+```
+
+- `KB_RETRIEVAL=keyword|embedding|hybrid`, mặc định `keyword`: không đổi hành vi cũ, CI không cần key.
+- `EmbeddingKnowledgeBase` và `HybridKnowledgeBase` kế thừa `KnowledgeBase`, giữ nguyên
+  `search(query, top_k, min_score) -> list[Hit]`, nên `tools.py` và `evaluation.py` dùng được ngay.
+  `cli.py` và `bot.py` tạo KB qua `load_knowledge_base(cfg)`.
+- Vector cache theo sha256(model + văn bản): chỉ gọi API cho mục hoặc câu hỏi mới.
+- Tool handler chạy `search_knowledge` bằng `asyncio.to_thread`, nên lời gọi API embedding không
+  chặn event loop của pipeline.
+- Ngưỡng mặc định theo chế độ (keyword 0.2, embedding 0.3, hybrid 0.25), vì cosine và điểm từ khoá
+  có thang đo khác nhau.
+- Test: `tests/test_knowledge_embed.py` (13 test, embedder giả, không gọi mạng).
+
+**Kết quả** (chi tiết ở `docs/EVALUATION.md` mục 5): hybrid giữ 27/28 trên `eval/questions.json`
+và tăng từ 9/18 lên 15/18 trên `eval/synonyms.json`. Embedding thuần kém hơn từ khoá trên bộ câu
+chính (25/28), nên không dùng một mình. Đổi lại, mỗi lần gọi tool chậm thêm khoảng 0.35 s (trung vị
+347 ms, tối đa 615 ms) do phải gọi API embedding cho câu hỏi.
+
+**Quyết định:** cấu hình chốt ở mục 2 vẫn dùng `keyword`, vì 28 câu đánh giá bằng giọng nói đều
+được tìm đúng và hybrid làm tăng độ trễ. Nên bật `hybrid` khi người dùng thật hỏi nhiều kiểu
+diễn đạt khác heading.
+

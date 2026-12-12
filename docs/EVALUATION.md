@@ -91,3 +91,46 @@ Quan sát thêm về prompt: với câu ngoài phạm vi và câu đã có trong
 gọi `search_knowledge`, dù prompt yêu cầu luôn gọi tool. Kết quả trên bộ câu này vẫn đúng, nhưng
 câu 17 cho thấy LLM vẫn có thể thêm ý ngoài tài liệu. Đề xuất hạ `LLM_TEMPERATURE` xuống 0.1 và
 nhắc trong prompt "chỉ nói những ý có trong kết quả tool".
+
+## 5. Bài nâng cao A: trước/sau khi thêm embedding
+
+Đo offline bằng `voice-agent eval` trên hai bộ câu: `eval/questions.json` (28 câu, bộ chính) và
+`eval/synonyms.json` (18 câu mới, gồm 14 câu diễn đạt bằng từ đồng nghĩa, ít trùng từ khoá với
+heading, và 4 câu ngoài phạm vi). Lệnh:
+
+```bash
+KB_RETRIEVAL=<chế độ> KB_MIN_SCORE=<ngưỡng> voice-agent eval --path eval/<bộ>.json
+```
+
+| Chế độ | Model embedding | `KB_MIN_SCORE` | `questions.json` | `synonyms.json` | Thời gian `search` / câu |
+| --- | --- | ---: | ---: | ---: | ---: |
+| keyword (trước) | — | 0.20 | 27/28 (96%) | 9/18 (50%) | 0.13 ms |
+| embedding | text-embedding-3-small | 0.36 | 21/28 | 10/18 | — |
+| embedding | text-embedding-3-large | 0.30 | 25/28 (89%) | 12/18 (67%) | — |
+| **hybrid (sau)** | text-embedding-3-large | 0.25 | **27/28 (96%)** | **15/18 (83%)** | 347 ms trung vị, 615 ms tối đa (12 câu chưa cache) |
+
+Cách chọn: so sánh 12 biến thể (model small/large; embed heading hoặc heading + câu trả lời;
+embedding thuần hoặc hybrid với trọng số 0.5/1.0). Với mỗi biến thể, ngưỡng được chọn **chỉ trên
+`questions.json`**, sau đó mới xem kết quả trên `synonyms.json`. Với hybrid large, điểm của câu
+trong phạm vi thấp nhất là 0.343, câu ngoài phạm vi cao nhất là 0.172, nên ngưỡng 0.25 nằm giữa
+khoảng an toàn. Mọi ngưỡng trong khoảng 0.18–0.34 đều cho 27/28 trên bộ chính.
+
+Câu sửa được nhờ hybrid (keyword trượt, hybrid đúng): "Pipecat có tác dụng gì" (lỗi thật ở mục 4),
+"bot phản hồi chậm quá phải chỉnh gì", "máy ghi lại lời mình nói thành văn bản kiểu gì", "nhật ký
+cuộc trò chuyện nằm ở đâu", "dùng loa ngoài thì bot tự cắt lời mình phải không", "tại sao lab không
+dùng mô hình nói chuyện trực tiếp của OpenAI".
+
+Câu hybrid vẫn sai:
+
+- "chờ bao lâu thì bot coi như tôi đã nói xong" → lấy "VAD phát hiện giọng nói là gì?", là mục
+  liên quan nhưng không phải mục về `VAD_STOP_SECS`.
+- "muốn câu trả lời ngắn lại thì chỉnh tham số nào" → lấy mục giảm độ trễ (mục này cũng nhắc
+  "giới hạn số token").
+- "thay Claude làm bộ não cho bot được không" → không tìm thấy: knowledge base không có chữ
+  "Claude", chỉ ghi "Anthropic".
+- "muốn dùng deepgram…" (bộ chính) vẫn lấy nhầm mục STT, giống keyword.
+
+Không câu ngoài phạm vi nào lọt qua ngưỡng, ở cả hai bộ câu.
+
+Trade-off: hybrid làm mỗi lần gọi tool chậm thêm khoảng 0.35 s, so với tổng độ trễ khoảng 3.4 s đo
+ở mục 3. Chưa đo lại bằng giọng nói với hybrid.

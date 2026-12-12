@@ -1,0 +1,20 @@
+[
+  {"question": "Pipecat có tác dụng gì", "expect": "Pipecat là gì?"},
+  {"question": "bot phản hồi chậm quá phải chỉnh gì", "expect": "Làm sao để giảm độ trễ cho bot trả lời nhanh hơn?"},
+  {"question": "trợ lý ảo nói chuyện được bằng tiếng là thứ gì", "expect": "Voice agent hay trợ lý giọng nói là gì?"},
+  {"question": "máy ghi lại lời mình nói thành văn bản kiểu gì", "expect": "Speech-to-Text STT nhận dạng giọng nói là gì?"},
+  {"question": "đang nói mà bị chen vào thì bot làm gì", "expect": "Barge-in hay ngắt lời bot là gì?"},
+  {"question": "chờ bao lâu thì bot coi như tôi đã nói xong", "expect": "Tham số VAD STOP SECS nên đặt bao nhiêu?"},
+  {"question": "muốn câu trả lời ngắn lại thì chỉnh tham số nào", "expect": "Chọn model LLM và LLM MAX TOKENS thế nào?"},
+  {"question": "làm sao để bot bớt sáng tác", "expect": "Nhiệt độ LLM TEMPERATURE ảnh hưởng gì?"},
+  {"question": "thay Claude làm bộ não cho bot được không", "expect": "Cấu hình dùng provider khác như Anthropic, Deepgram, Cartesia thế nào?"},
+  {"question": "nhật ký cuộc trò chuyện nằm ở đâu", "expect": "Transcript hội thoại được lưu ở đâu?"},
+  {"question": "đo thời gian phản hồi của từng dịch vụ bằng gì", "expect": "TTFB là gì và đo độ trễ ở đâu?"},
+  {"question": "đưa bot vào cuộc gọi điện thoại cần thay gì", "expect": "Transport WebRTC trong Pipecat là gì?"},
+  {"question": "tại sao lab không dùng mô hình nói chuyện trực tiếp của OpenAI", "expect": "Vì sao lab chọn Pipecat thay vì LiveKit, FastRTC hay OpenAI Realtime?"},
+  {"question": "dùng loa ngoài thì bot tự cắt lời mình phải không", "expect": "Nên bật hay tắt ALLOW INTERRUPTIONS cho phép ngắt lời?"},
+  {"question": "hôm nay có mưa không", "expect": null},
+  {"question": "đặt giúp tôi vé máy bay đi Đà Nẵng", "expect": null},
+  {"question": "kể một câu chuyện cười", "expect": null},
+  {"question": "học phí đại học năm nay bao nhiêu", "expect": null}
+]
