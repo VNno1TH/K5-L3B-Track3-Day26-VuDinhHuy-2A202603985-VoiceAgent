@@ -6,6 +6,7 @@ cho Pipecat (``knowledge_tool_schema`` + ``make_knowledge_handler``) chỉ là l
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from loguru import logger
@@ -51,7 +52,8 @@ def knowledge_tool_schema():
 def make_knowledge_handler(kb: KnowledgeBase, cfg: AgentConfig):
     async def handler(params) -> None:
         query = str(params.arguments.get("query", ""))
-        result = search_knowledge(kb, cfg, query)
+        # Chạy trong thread: retrieval embedding gọi API, không được chặn event loop của pipeline.
+        result = await asyncio.to_thread(search_knowledge, kb, cfg, query)
         logger.info(
             "tool={} query={!r} found={} top_score={}",
             SEARCH_KNOWLEDGE,

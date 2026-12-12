@@ -15,6 +15,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 LLM_PROVIDERS = ("openai", "anthropic")
 STT_PROVIDERS = ("openai", "deepgram")
 TTS_PROVIDERS = ("openai", "cartesia")
+KB_RETRIEVALS = ("keyword", "embedding", "hybrid")
+DEFAULT_EMBED_MODEL = "text-embedding-3-large"
+
+# Ngưỡng KB_MIN_SCORE mặc định theo cách tìm vì mỗi cách có thang điểm khác nhau. Hai giá trị
+# embedding/hybrid chọn trên eval/questions.json (xem docs/EVALUATION.md mục 5).
+DEFAULT_MIN_SCORE = {"keyword": "0.2", "embedding": "0.3", "hybrid": "0.25"}
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -50,6 +56,8 @@ class AgentConfig:
     knowledge_path: Path = PROJECT_ROOT / "knowledge" / "faq.md"
     kb_top_k: int = 3
     kb_min_score: float = 0.2
+    kb_retrieval: str = "keyword"
+    kb_embed_model: str = DEFAULT_EMBED_MODEL
 
     llm_provider: str = "openai"
     llm_model: str = ""
@@ -81,7 +89,10 @@ class AgentConfig:
         return explicit or DEFAULT_MODELS.get((kind, provider), "")
 
     def required_providers(self) -> set[str]:
-        return {self.llm_provider, self.stt_provider, self.tts_provider}
+        providers = {self.llm_provider, self.stt_provider, self.tts_provider}
+        if self.kb_retrieval in ("embedding", "hybrid"):
+            providers.add("openai")  # embedding gọi OpenAI API
+        return providers
 
     def api_key(self, provider: str) -> str:
         return self.api_keys.get(provider, "")
@@ -92,6 +103,7 @@ class AgentConfig:
         _check_choice(errors, "LLM_PROVIDER", self.llm_provider, LLM_PROVIDERS)
         _check_choice(errors, "STT_PROVIDER", self.stt_provider, STT_PROVIDERS)
         _check_choice(errors, "TTS_PROVIDER", self.tts_provider, TTS_PROVIDERS)
+        _check_choice(errors, "KB_RETRIEVAL", self.kb_retrieval, KB_RETRIEVALS)
         _check_range(errors, "LLM_TEMPERATURE", self.llm_temperature, 0.0, 2.0)
         _check_range(errors, "LLM_MAX_TOKENS", self.llm_max_tokens, 16, 4096)
         _check_range(errors, "TTS_SPEED", self.tts_speed, 0.25, 1.5)
@@ -120,6 +132,9 @@ class AgentConfig:
         return {
             "agent": f"{self.agent_name} ({self.language})",
             "knowledge": str(self.knowledge_path),
+            "retrieval": f"{self.kb_retrieval}"
+            + (f" ({self.kb_embed_model})" if self.kb_retrieval != "keyword" else "")
+            + f", min_score={self.kb_min_score}",
             "llm": f"{self.llm_provider}:{self.model_for('llm') or 'default'}"
             + (f" @ {self.llm_base_url}" if self.llm_base_url else ""),
             "llm params": f"temperature={self.llm_temperature}, max_tokens={self.llm_max_tokens}",
@@ -148,6 +163,7 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         return env.get(name, default).strip()
 
     errors: list[str] = []
+    retrieval = get("KB_RETRIEVAL", "keyword").lower() or "keyword"
     knowledge = Path(get("KNOWLEDGE_PATH", "knowledge/faq.md"))
     if not knowledge.is_absolute():
         knowledge = PROJECT_ROOT / knowledge
@@ -159,7 +175,14 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         persona=get("AGENT_PERSONA"),
         knowledge_path=knowledge,
         kb_top_k=_parse(errors, "KB_TOP_K", get("KB_TOP_K", "3"), int),
-        kb_min_score=_parse(errors, "KB_MIN_SCORE", get("KB_MIN_SCORE", "0.2"), float),
+        kb_min_score=_parse(
+            errors,
+            "KB_MIN_SCORE",
+            get("KB_MIN_SCORE") or DEFAULT_MIN_SCORE.get(retrieval, "0.2"),
+            float,
+        ),
+        kb_retrieval=retrieval,
+        kb_embed_model=get("KB_EMBED_MODEL") or DEFAULT_EMBED_MODEL,
         llm_provider=get("LLM_PROVIDER", "openai").lower() or "openai",
         llm_model=get("LLM_MODEL"),
         llm_base_url=get("LLM_BASE_URL"),
