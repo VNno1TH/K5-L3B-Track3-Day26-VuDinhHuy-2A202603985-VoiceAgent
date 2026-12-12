@@ -2,9 +2,10 @@
 
 ## Người nộp
 
-- Họ tên và MSSV (hoặc tên nhóm):
-- Lớp (L3A / L3B):
-- Domain đã chọn:
+- Họ tên và MSSV (hoặc tên nhóm): Vũ Đình Huy — 2A202603985
+- Lớp (L3A / L3B): L3B
+- Domain đã chọn: Trợ giảng hỏi đáp về lab Voice Agent Day 26 (khái niệm voice agent, Pipecat,
+  tinh chỉnh độ trễ và giọng nói bằng `.env`)
 
 ## Video demo
 
@@ -17,6 +18,5 @@ Link video: <dán link Google Drive vào đây>
 
 | Công cụ | Dùng cho phần nào |
 | --- | --- |
-| | |
-
-Không dùng AI thì ghi "Không sử dụng".
+| Claude Code (Anthropic) | Cài đặt môi trường và chạy server; viết `knowledge/faq.md` từ tài liệu trong repo và `eval/questions.json`; thêm biến `STT_PROMPT` + test và sửa quy tắc từ chối trong system prompt; đọc log TTFB và transcript để tính số liệu; soạn `ARCHITECTURE.md`, `docs/EVALUATION.md` |
+| Tự làm | Chọn domain; hỏi bot bằng giọng nói ở mọi lần đo (baseline, 3 cấu hình tuning, 28 câu đánh giá); quay video demo |
