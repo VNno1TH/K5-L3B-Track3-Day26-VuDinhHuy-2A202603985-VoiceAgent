@@ -51,6 +51,17 @@ def test_service_factory(base_env, overrides, stt_cls, llm_cls, tts_cls):
     assert build_vad(cfg) is not None
 
 
+def test_stt_prompt_passed_to_openai_stt(base_env):
+    cfg = load_config({**base_env, "STT_PROMPT": "Voice agent, VAD, STT, TTS"})
+    assert cfg.stt_prompt == "Voice agent, VAD, STT, TTS"
+    assert build_stt(cfg)._settings.prompt == "Voice agent, VAD, STT, TTS"
+
+
+def test_stt_prompt_defaults_to_none(base_env):
+    assert load_config(base_env).stt_prompt == ""
+    assert not build_stt(load_config(base_env))._settings.prompt
+
+
 def test_openai_compatible_base_url(base_env):
     cfg = load_config({**base_env, "LLM_BASE_URL": "http://localhost:11434/v1"})
     llm = build_llm(cfg, "x")
